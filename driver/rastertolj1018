@@ -1,0 +1,20 @@
+#!/bin/sh
+# CUPS filter for HP LaserJet 1018 on macOS: CUPS raster (from macOS cgpdftoraster) -> PBM -> foo2zjs (ZjStream).
+# No Ghostscript: the CUPS sandbox won't exec anything outside /usr, /System, /Library/Printers.
+# Args (CUPS): job user title copies options [file]
+D=/Library/Printers/LJ1018
+# Sandbox denies opening /dev/stdin by path, so only redirect when CUPS passes a file.
+[ -n "$6" ] && exec < "$6"
+
+# Only A4 and Letter at 600 dpi (sizes for more papers are in foo2zjs-wrapper upstream).
+case "$5" in
+  *PageSize=Letter*|*media=Letter*|*media=na_letter*) PAPER=1; DIM=5100x6600 ;;
+  *) PAPER=9; DIM=4960x7016 ;;
+esac
+
+# Printer forgets its firmware at power-off; resending each job is harmless (~5s).
+cat "$D/sihp1018.dl" || exit 1
+
+"$D/raster2pbm" \
+| "$D/foo2zjs" -r600x600 -g$DIM -p$PAPER -m1 -n1 -d1 -s7 -z1 -P \
+  -u 96x96 -l 96x96 -L0 -T3 -J "$3" -U "$2"
